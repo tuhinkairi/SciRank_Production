@@ -1,0 +1,137 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum PublicUserRole {
+  AUTHOR
+  PUBLISHER
+}
+
+enum JournalReviewStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ArticleReviewStatus {
+  PENDING
+  PUBLISHED
+  REJECTED
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                    String         @id @default(cuid())
+  name                  String?
+  email                 String?        @unique
+  role                  PublicUserRole @default(AUTHOR)
+  emailVerified         DateTime?
+  image                 String?
+  password              String?
+  passwordResetToken    String?        @unique
+  passwordResetTokenExp DateTime?
+  accounts              Account[]
+  sessions              Session[]
+  articles              Article[]
+  journals              Journal[]
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Admin {
+  id                    String         @id @default(cuid())
+  name                  String?
+  email                 String         @unique
+  password              String
+  passwordResetToken    String?        @unique
+  passwordResetTokenExp DateTime?
+  sessions              AdminSession[]
+  reviewedJournals      Journal[]
+  reviewedArticles      Article[]
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+}
+
+model Journal {
+  id           String              @id @default(cuid())
+  title        String
+  description  String?             @db.Text
+  reviewStatus JournalReviewStatus @default(PENDING)
+  publisherId  String
+  reviewedById String?
+  reviewedAt   DateTime?
+  publisher    User                @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  reviewedBy   Admin?              @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  articles     Article[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+}
+
+model Article {
+  id           String              @id @default(cuid())
+  title        String
+  content      String?             @db.Text
+  reviewStatus ArticleReviewStatus @default(PENDING)
+  tags         String[]            @default([])
+  documentUrl  String?
+  documentName String?
+  documentType String?
+  creatorId    String
+  journalId    String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  creator      User                @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  journal      Journal?            @relation(fields: [journalId], references: [id], onDelete: SetNull)
+  reviewedBy   Admin?              @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+}
+
+model AdminSession {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  adminId      String
+  expires      DateTime
+  admin        Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+}
